@@ -52,8 +52,50 @@ impl Session {
                 self.echo(format!("{name}: {e}"));
             }
         }
+        // Bacher CAD: the LISP package of the Bacher CAD folder, in every drawing (once per
+        // drawing even when an acaddoc.lsp loads it too).
+        if let Some(text) = bachercad_start()
+            && let Err(e) = self.lisp_eval(&text, false, true, Vec::new())
+        {
+            self.echo(format!("Bacher CAD: {e}"));
+        }
         if matches!(self.lisp_var("S::STARTUP"), Value::Func(_) | Value::Subr(_)) {
             let _ = self.lisp_eval("(S::STARTUP)", false, true, Vec::new());
         }
+    }
+}
+
+/// The Bacher CAD folder: `BACHERCAD_DIR`, else `C:\BacherCAD` on Windows or `~/BacherCAD`
+/// elsewhere, when it exists.
+pub fn bachercad_dir() -> Option<PathBuf> {
+    let dir = match std::env::var_os("BACHERCAD_DIR").filter(|d| !d.is_empty()) {
+        Some(d) => PathBuf::from(d),
+        None if cfg!(windows) => PathBuf::from(r"C:\BacherCAD"),
+        None => PathBuf::from(std::env::var_os("HOME")?).join("BacherCAD"),
+    };
+    dir.is_dir().then_some(dir)
+}
+
+/// The LISP that loads `KERN/bc_start.lsp` of the Bacher CAD folder, unless it already ran.
+fn bachercad_start() -> Option<String> {
+    let dir = bachercad_dir()?;
+    let start = dir.join("KERN").join("bc_start.lsp");
+    if !start.is_file() {
+        return None;
+    }
+    Some(bachercad_load(&dir, &start))
+}
+
+fn bachercad_load(dir: &std::path::Path, start: &std::path::Path) -> String {
+    let lisp = |p: &std::path::Path| p.to_string_lossy().replace('\\', "\\\\").replace('"', "\\\"");
+    format!("(if (not bc:start-geladen) (progn (setq bc:pfad \"{}\") (load \"{}\")))", lisp(dir), lisp(start))
+}
+
+#[cfg(test)]
+mod bachercad_tests {
+    #[test]
+    fn load_line_escapes_backslashes() {
+        let s = super::bachercad_load(std::path::Path::new(r"C:\BacherCAD"), std::path::Path::new(r"C:\BacherCAD\KERN\bc_start.lsp"));
+        assert_eq!(s, r#"(if (not bc:start-geladen) (progn (setq bc:pfad "C:\\BacherCAD") (load "C:\\BacherCAD\\KERN\\bc_start.lsp")))"#);
     }
 }

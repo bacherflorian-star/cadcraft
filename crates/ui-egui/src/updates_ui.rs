@@ -30,15 +30,17 @@ impl Default for Runtime {
 
 impl CadApp {
     /// Turn on the startup update check (the desktop host does; tests and the web build do not).
+    /// Bacher CAD: never, so a CADCraft release does not replace Bacher CAD.
     pub fn enable_update_check(&mut self) {
-        self.updates_rt.enabled = true;
+        self.updates_rt.enabled = false;
     }
 }
 
 /// Help ▸ Check for Updates…: check now, and show the result when there is nothing newer.
+/// Bacher CAD: new versions come from Bacher CAD's own builds, not CADCraft's release feed.
 pub fn check_now(app: &mut CadApp) {
-    app.updates_rt.check_requested = true;
     app.updates_rt.result_echoed = false;
+    app.session.echo("Bacher CAD: Neue Versionen kommen ueber die eigene GitHub-Seite (Actions), nicht ueber CADCraft.".to_string());
 }
 
 /// Whether the startup check runs: the host asked for it and the user did not turn it off

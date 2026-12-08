@@ -1,14 +1,21 @@
-<p align="center">
-  <a href="https://getartcraft.com/">
-    <picture>
-      <source media="(prefers-color-scheme: dark)" srcset="docs/brand/artcraft-logo-white.svg">
-      <img alt="ArtCraft" src="docs/brand/artcraft-logo.svg" width="200">
-    </picture>
-  </a>
-</p>
+# Bacher CAD
+
+**Bacher CAD** ist eine angepasste Ausgabe von [CADCraft](https://github.com/storytold/cadcraft)
+fuer Geometer in Suedtirol. Gegenueber CADCraft kommt dazu:
+
+- eigene Menues und Werkzeugpaletten mit eigenen Icons, gelesen aus
+  `C:\BacherCAD\OBERFLAECHE\oberflaeche.json` (anderer Ordner: Umgebungsvariable `BACHERCAD_DIR`),
+- das LISP-Paket `C:\BacherCAD\KERN\bc_start.lsp` wird in jeder Zeichnung automatisch geladen,
+- eigener Name und eigenes Programmsymbol, keine automatischen Updates von CADCraft.
+
+Der Bacher-CAD-Ordner selbst (LISP, Bloecke, Icons) ist nicht Teil dieses Repositorys.
+Die Windows-Datei baut GitHub Actions (Workflow "Bacher CAD Windows").
+
+---
+
 
 <p align="center">
-  <img src="assets/app-icon/hicolor/256x256/apps/ai.storyteller.cadcraft.png" width="128" height="128" alt="CADCraft icon: a drafting set square and compass arc on a blue grid tile">
+  <img src="assets/app-icon/hicolor/256x256/apps/ai.storyteller.cadcraft.png" width="128" height="128" alt="Bacher CAD icon">
 </p>
 
 <h1 align="center">CADCraft</h1>
@@ -486,14 +493,7 @@ with its author, source and license in [ATTRIBUTION.md](ATTRIBUTION.md).
 CADCraft's icons, its single-stroke drafting font, its hatch patterns and its linetypes are all
 original work, drawn or defined in code. The sample drawings are generated in code too.
 
-The ArtCraft name, wordmark and logos in [`docs/brand/`](docs/brand/) are trademarks of the
-ArtCraft Team and are not covered by this license. They may be used only unmodified, and only as
-part of this repository and CADCraft, under [`docs/brand/LICENSE-brand.txt`](docs/brand/LICENSE-brand.txt).
-Forks and modified versions must remove them.
-
-<p align="center">
-  <a href="https://getartcraft.com/"><img alt="ArtCraft" src="docs/brand/artcraft-mark.svg" width="28"></a><br>
-  <sub>Made by the <a href="https://getartcraft.com/">ArtCraft</a> team and community.</sub>
-</p>
+Bacher CAD is a modified version of CADCraft: the ArtCraft name, wordmark and logos were removed,
+as CADCraft's terms ask of forks.
 
 Tool Sets, Layers, and Properties can be regrouped, split, floated within the app window, closed, and reopened. The drawing canvas stays visible and cannot be closed or turned into a tab. Drag a panel header to a target edge or another header. Its context menu offers Float panel, Move to group, and Close panel. Existing panel toggles reopen panels at their saved location; Reset Panel Layout restores the app layout. Floating panels remain inside the current app window.

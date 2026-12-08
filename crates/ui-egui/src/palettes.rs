@@ -150,8 +150,10 @@ pub fn toolsets(app: &mut CadApp, ui: &mut egui::Ui) {
         // Tabs.
         let tab_h = 28.0;
         let mut x = r.left();
-        for name in ["Drafting", "Modeling"] {
-            let w = 92.0;
+        // Bacher CAD: the user's own tabs follow CADCraft's two.
+        let names: Vec<&str> = ["Drafting", "Modeling"].into_iter().chain(crate::bachercad::tabs()).collect();
+        let w = if names.len() > 2 { ((r.width() - 28.0) / names.len() as f32).clamp(48.0, 92.0) } else { 92.0 };
+        for name in names {
             let tr = Rect::from_min_size(pos2(x, r.top()), vec2(w, tab_h));
             let active = app.ui.toolset_tab == name;
             let resp = ui.interact(tr, ui.scope_id().with(("ts", name)), Sense::click());
@@ -178,6 +180,17 @@ pub fn toolsets(app: &mut CadApp, ui: &mut egui::Ui) {
             app.ui.show_toolsets = false;
         }
         let body = Rect::from_min_max(pos2(r.left(), r.top() + tab_h), r.max);
+        if crate::bachercad::is_tab(&app.ui.toolset_tab) {
+            let tab = app.ui.toolset_tab.clone();
+            let mut run = None;
+            ui.scope_builder(egui::UiBuilder::new().max_rect(body), |ui| {
+                run = crate::bachercad::toolset_body(ui, &tab, &mut app.ui.collapsed_groups);
+            });
+            if let Some(lisp) = run {
+                crate::bachercad::run(app, lisp);
+            }
+            return;
+        }
         let mut clicked: Option<&'static str> = None;
         let mut toggle_group = None;
         let mut tool_visible: Option<(String, bool)> = None;

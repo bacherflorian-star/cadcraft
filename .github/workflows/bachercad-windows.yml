@@ -1,0 +1,69 @@
+# Bacher CAD: baut die Windows-Version und stellt sie zum Herunterladen bereit.
+#  - bei jedem Push auf "bachercad" oder "main": ZIP unter Actions > Lauf > Artifacts
+#  - auf "main" zusaetzlich als Release (Seite "Releases" des Repositorys)
+name: Bacher CAD Windows
+
+on:
+  push:
+    branches: [main, bachercad]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: bachercad-windows-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: bachercad-windows
+
+      - name: Bauen
+        shell: pwsh
+        env:
+          CADCRAFT_BUILD_CHANNEL: stable
+          CADCRAFT_REQUIRE_WINRES: "1"
+          # Statische C-Laufzeit: kein VC++-Paket noetig (wie CADCraft selbst baut).
+          CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS: "-C target-feature=+crt-static"
+        run: cargo build --release --locked -p cadcraft --target x86_64-pc-windows-msvc
+
+      - name: Testen (Bacher-CAD-Teile)
+        shell: pwsh
+        run: |
+          cargo test --release --locked -p cadcraft-ui-egui --lib bachercad --target x86_64-pc-windows-msvc
+          cargo test --release --locked -p cadcraft-engine --lib bachercad --target x86_64-pc-windows-msvc
+
+      - name: Paket schnueren
+        shell: pwsh
+        run: |
+          $out = "dist\Bacher CAD"
+          New-Item -ItemType Directory -Force $out | Out-Null
+          Copy-Item target\x86_64-pc-windows-msvc\release\cadcraft.exe "$out\Bacher CAD.exe"
+          Copy-Item LICENSE-MIT, LICENSE-APACHE, NOTICE, ATTRIBUTION.md $out
+          Compress-Archive -Path "$out" -DestinationPath dist\BacherCAD-Windows.zip
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BacherCAD-Windows
+          path: dist/BacherCAD-Windows.zip
+
+      - name: Als Release veroeffentlichen
+        if: github.ref == 'refs/heads/main'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >
+          gh release create "v${{ github.run_number }}" dist/BacherCAD-Windows.zip
+          --target "${{ github.sha }}"
+          --title "Bacher CAD Version ${{ github.run_number }}"
+          --notes "Windows-Version von Bacher CAD. ZIP entpacken und 'Bacher CAD.exe' starten. Der Ordner C:\BacherCAD mit LISP, Bloecken und Icons wird separat installiert."

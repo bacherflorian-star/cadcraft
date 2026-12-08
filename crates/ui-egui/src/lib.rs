@@ -24,6 +24,8 @@ pub mod animation;
 pub mod attedit;
 pub mod attentry;
 pub mod autosave;
+/// Bacher CAD: the user's own menus and Tool Sets tabs.
+pub mod bachercad;
 pub mod bedit;
 pub mod canvas;
 pub mod capture;

@@ -781,6 +781,11 @@ pub fn tree(app: &CadApp) -> Vec<(String, Vec<Entry>)> {
             order(entries, &r.children);
         }
     }
+    // Bacher CAD: the user's own menus, before Window and Help.
+    let at = out.iter().position(|(m, _)| m == "Window").unwrap_or(out.len());
+    for (i, m) in crate::bachercad::menus().into_iter().enumerate() {
+        out.insert(at + i, m);
+    }
     out
 }
 
@@ -886,6 +891,10 @@ fn switch_on_hover(ctx: &egui::Context, titles: &[egui::Response]) {
 /// palette when it is open (typed XREF only opens it); other items clear pending command-line
 /// text and start their command interactively.
 pub fn activate(app: &mut CadApp, id: &str) {
+    if let Some(lisp) = crate::bachercad::lisp_for_id(id) {
+        crate::bachercad::run(app, lisp);
+        return;
+    }
     if id == "ui.toggle.quickcalc" {
         run_transparent(app, id);
         return;
