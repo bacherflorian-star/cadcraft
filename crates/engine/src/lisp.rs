@@ -16,7 +16,7 @@ pub mod input;
 mod objects;
 pub mod read;
 mod startup;
-pub use startup::{bachercad_candidates, bachercad_dir};
+pub use startup::{bachercad_dir, bachercad_roots};
 mod system;
 pub mod value;
 
