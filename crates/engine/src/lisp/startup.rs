@@ -54,10 +54,13 @@ impl Session {
         }
         // Bacher CAD: the LISP package of the Bacher CAD folder, in every drawing (once per
         // drawing even when an acaddoc.lsp loads it too).
-        if let Some(text) = bachercad_start()
-            && let Err(e) = self.lisp_eval(&text, false, true, Vec::new())
-        {
-            self.echo(format!("Bacher CAD: {e}"));
+        match bachercad_start() {
+            Ok(text) => {
+                if let Err(e) = self.lisp_eval(&text, false, true, Vec::new()) {
+                    self.echo(format!("Bacher CAD: {e}"));
+                }
+            }
+            Err(missing) => self.echo(missing),
         }
         if matches!(self.lisp_var("S::STARTUP"), Value::Func(_) | Value::Subr(_)) {
             let _ = self.lisp_eval("(S::STARTUP)", false, true, Vec::new());
@@ -65,25 +68,50 @@ impl Session {
     }
 }
 
-/// The Bacher CAD folder: `BACHERCAD_DIR`, else `C:\BacherCAD` on Windows or `~/BacherCAD`
-/// elsewhere, when it exists.
+/// The Bacher CAD folder: the first that holds `KERN` or `OBERFLAECHE` of `BACHERCAD_DIR`,
+/// `C:\BacherCAD` (Windows) or `~/BacherCAD`, `BacherCAD` next to the program, and each of
+/// those with one more `BacherCAD` inside (a ZIP unpacked into a folder of the same name).
 pub fn bachercad_dir() -> Option<PathBuf> {
-    let dir = match std::env::var_os("BACHERCAD_DIR").filter(|d| !d.is_empty()) {
-        Some(d) => PathBuf::from(d),
-        None if cfg!(windows) => PathBuf::from(r"C:\BacherCAD"),
-        None => PathBuf::from(std::env::var_os("HOME")?).join("BacherCAD"),
-    };
-    dir.is_dir().then_some(dir)
+    bachercad_candidates().into_iter().find(|d| is_bachercad_dir(d))
+}
+
+/// The folders [`bachercad_dir`] looks in, in order.
+pub fn bachercad_candidates() -> Vec<PathBuf> {
+    let mut roots = Vec::new();
+    if let Some(d) = std::env::var_os("BACHERCAD_DIR").filter(|d| !d.is_empty()) {
+        roots.push(PathBuf::from(d));
+    }
+    if cfg!(windows) {
+        roots.push(PathBuf::from(r"C:\BacherCAD"));
+    } else if let Some(home) = std::env::var_os("HOME") {
+        roots.push(PathBuf::from(home).join("BacherCAD"));
+    }
+    if let Some(exe_dir) = std::env::current_exe().ok().and_then(|e| e.parent().map(std::path::Path::to_path_buf)) {
+        roots.push(exe_dir.join("BacherCAD"));
+    }
+    roots
+        .into_iter()
+        .flat_map(|r| {
+            let nested = r.join("BacherCAD");
+            [r, nested]
+        })
+        .collect()
+}
+
+fn is_bachercad_dir(dir: &std::path::Path) -> bool {
+    dir.join("KERN").is_dir() || dir.join("OBERFLAECHE").is_dir()
 }
 
 /// The LISP that loads `KERN/bc_start.lsp` of the Bacher CAD folder, unless it already ran.
-fn bachercad_start() -> Option<String> {
-    let dir = bachercad_dir()?;
+fn bachercad_start() -> Result<String, String> {
+    let Some(dir) = bachercad_dir() else {
+        return Err("Bacher CAD: Werkzeugordner nicht gefunden. Erwartet wird C:\\BacherCAD mit den Unterordnern KERN und OBERFLAECHE.".into());
+    };
     let start = dir.join("KERN").join("bc_start.lsp");
     if !start.is_file() {
-        return None;
+        return Err(format!("Bacher CAD: {} fehlt.", start.display()));
     }
-    Some(bachercad_load(&dir, &start))
+    Ok(bachercad_load(&dir, &start))
 }
 
 fn bachercad_load(dir: &std::path::Path, start: &std::path::Path) -> String {

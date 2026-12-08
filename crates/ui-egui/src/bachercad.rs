@@ -1,8 +1,8 @@
 //! Bacher CAD: the user's own interface — menus and Tool Sets tabs with their own icons — read
 //! from `<Bacher CAD folder>/OBERFLAECHE/oberflaeche.json`, icons relative to that folder.
 //!
-//! The folder is `BACHERCAD_DIR`, else `C:\BacherCAD` on Windows or `~/BacherCAD` elsewhere.
-//! Without the file nothing changes: CADCraft's own interface stays as it is.
+//! The folder is found as [`cadcraft_engine::lisp::bachercad_dir`] finds it. Without the file
+//! nothing changes: CADCraft's own interface stays as it is, and the command line says why.
 //!
 //! Every entry runs a LISP expression (`lisp`), as an AutoCAD menu macro did: a running command
 //! is cancelled first (`^C^C`), then the expression is evaluated at the command line.
@@ -71,14 +71,9 @@ struct Loaded {
     commands: Vec<String>,
 }
 
-/// The Bacher CAD folder, when it exists.
+/// The Bacher CAD folder, when one is found (the engine's search, so menus and LISP agree).
 pub fn dir() -> Option<PathBuf> {
-    let dir = match std::env::var_os("BACHERCAD_DIR").filter(|d| !d.is_empty()) {
-        Some(d) => PathBuf::from(d),
-        None if cfg!(windows) => PathBuf::from(r"C:\BacherCAD"),
-        None => PathBuf::from(std::env::var_os("HOME")?).join("BacherCAD"),
-    };
-    dir.is_dir().then_some(dir)
+    cadcraft_engine::lisp::bachercad_dir()
 }
 
 fn collect(items: &[Entry2], out: &mut Vec<String>) {
