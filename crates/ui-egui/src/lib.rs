@@ -121,6 +121,9 @@ pub struct UiState {
     pub show_command_line: bool,
     pub show_viewcube: bool,
     pub show_layer_list: bool,
+    /// Bacher CAD: the version of its own layout last set up (toolbars instead of the Tool Bar and
+    /// Tool Sets, Properties and Layers on the left, a black drawing area); 0 before the first time.
+    pub bachercad_layout: u32,
     /// Keep the system cursor visible over the drawing area (a small crosshair at the centre of the
     /// drawn one) instead of hiding it. Screen magnifiers (Windows Magnifier "follow the mouse
     /// pointer"), screen readers, recorders and remote desktops track the system cursor and lose it
@@ -223,6 +226,7 @@ impl Default for UiState {
             show_command_line: true,
             show_viewcube: true,
             show_layer_list: false,
+            bachercad_layout: 0,
             system_cursor: false,
             toolset_tab: "Drafting".into(),
             collapsed_groups: Vec::new(),
@@ -1347,6 +1351,7 @@ impl CadApp {
         control::begin_frame(ui.ctx());
         let t = theme::Tokens::get();
         self.follow_title_bar(ui.ctx());
+        bachercad::set_up_layout(self);
         chrome::title_and_toolbar(self, ui);
         if self.ui.in_window_menu {
             menus::menu_bar(self, ui);
@@ -1354,12 +1359,18 @@ impl CadApp {
         if self.ui.show_status_bar {
             chrome::status_bar(self, ui);
         }
+        let has_doc = !self.session.docs.is_empty() && !self.ui.start_tab;
+        if has_doc {
+            bachercad::toolbar_rows(self, ui);
+        }
         if self.ui.show_file_tabs {
             chrome::file_tabs(self, ui);
         }
-        let has_doc = !self.session.docs.is_empty() && !self.ui.start_tab;
-        if has_doc && !self.ui.show_toolsets {
+        if has_doc && !self.ui.show_toolsets && !bachercad::has_toolbars() {
             palettes::toolsets_strip(self, ui);
+        }
+        if has_doc {
+            bachercad::toolbar_columns(self, ui);
         }
         egui::CentralPanel::default().frame(egui::Frame::NONE.fill(t.canvas)).show(ui, |ui| {
             if has_doc {

@@ -20,6 +20,9 @@ use crate::icons::Icon;
 use crate::menus::Entry;
 use crate::theme::Tokens;
 
+mod toolbars;
+pub use toolbars::{columns as toolbar_columns, has_toolbars, rows as toolbar_rows};
+
 /// The id prefix of menu items that run a Bacher CAD entry (`bachercad.<n>`).
 const ID: &str = "bachercad.";
 /// Tool button size, in points.
@@ -32,10 +35,29 @@ struct Interface {
     menus: Vec<Entry2>,
     #[serde(default)]
     toolsets: Vec<Tab>,
+    #[serde(default)]
+    toolbars: Vec<Toolbar>,
 }
 
-/// A menu entry or tool: a command (`lisp`), a submenu (`items`) or a separator (`sep`).
-#[derive(Deserialize, Default)]
+/// A docked toolbar: its side (`dock`: top, bottom, left, right), its row from the window edge
+/// inwards and its place along the row.
+#[derive(Deserialize)]
+struct Toolbar {
+    #[serde(default)]
+    name: String,
+    #[serde(default)]
+    dock: String,
+    #[serde(default)]
+    row: u32,
+    #[serde(default)]
+    col: u32,
+    #[serde(default)]
+    items: Vec<Entry2>,
+}
+
+/// A menu entry or tool: a command (`lisp`, or `cmd` typed as at the command line), a submenu or
+/// flyout (`items`), a separator (`sep`) or, in a toolbar, a drop-down list (`control`).
+#[derive(Deserialize, Default, Clone)]
 struct Entry2 {
     #[serde(default)]
     label: String,
@@ -47,6 +69,21 @@ struct Entry2 {
     icon: String,
     #[serde(default)]
     items: Vec<Entry2>,
+    #[serde(default)]
+    cmd: String,
+    /// Leave a running command alone (object snaps, transparent commands).
+    #[serde(default)]
+    keep: bool,
+    /// The command whose CADCraft icon stands for the tool when it has no icon of its own.
+    #[serde(default)]
+    symbol: String,
+    /// Short text shown when there is no icon at all.
+    #[serde(default)]
+    short: String,
+    #[serde(default)]
+    control: String,
+    #[serde(default)]
+    sep: bool,
 }
 
 /// A Tool Sets tab and its groups.
@@ -135,11 +172,36 @@ pub fn lisp_for_id(id: &str) -> Option<&'static str> {
     loaded()?.commands.get(n).map(String::as_str)
 }
 
+/// The folder the interface file was read from.
+fn dir_of_loaded() -> Option<&'static Path> {
+    loaded().map(|l| l.dir.as_path())
+}
+
 /// Run a Bacher CAD entry: cancel what runs, then evaluate its LISP at the command line.
 pub fn run(app: &mut CadApp, lisp: &str) {
     crate::cmdline::escape(app);
     app.cmd.buffer.clear();
     let _ = app.cmdline(&format!("(progn {lisp})"));
+}
+
+/// The version of the layout [`set_up_layout`] sets up; raise it to set it up once more.
+const LAYOUT: u32 = 1;
+
+/// Set up Bacher CAD's own layout once, when its interface file has toolbars: they replace the
+/// Tool Bar and Tool Sets, Properties and Layers dock on the left, and the drawing area is black.
+/// Everything stays changeable afterwards (Tool Bar, Tool Sets, Options).
+pub fn set_up_layout(app: &mut CadApp) {
+    if app.ui.bachercad_layout >= LAYOUT || !has_toolbars() {
+        return;
+    }
+    app.ui.bachercad_layout = LAYOUT;
+    app.ui.docking = crate::docking::bachercad_workspace();
+    app.ui.show_toolsets = false;
+    app.ui.show_palettes = true;
+    app.ui.show_toolbar = false;
+    if let Err(e) = app.run("options", serde_json::json!({ "modelBackground": "#000000" })) {
+        log::warn!("Bacher CAD: black drawing area: {e}");
+    }
 }
 
 /// The Bacher CAD Tool Sets tabs.
@@ -213,7 +275,13 @@ pub fn toolset_body(ui: &mut egui::Ui, tab: &str, collapsed: &mut Vec<String>) -
             let (hr, hresp) = ui.allocate_exact_size(vec2(ui.available_width(), 22.0), Sense::click());
             let chevron = Rect::from_center_size(pos2(hr.left() + 11.0, hr.center().y), vec2(11.0, 11.0));
             crate::icons::paint(ui.painter(), chevron, if closed { Icon::ChevronRight } else { Icon::ChevronDown }, false);
-            ui.painter().text(pos2(hr.left() + 22.0, hr.center().y), egui::Align2::LEFT_CENTER, &group.name, egui::FontId::proportional(12.5), t.text);
+            ui.painter().text(
+                pos2(hr.left() + 22.0, hr.center().y),
+                egui::Align2::LEFT_CENTER,
+                &group.name,
+                egui::FontId::proportional(12.5),
+                t.text,
+            );
             if hresp.clicked() {
                 if closed {
                     collapsed.retain(|k| k != &key);

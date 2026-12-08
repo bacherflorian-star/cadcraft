@@ -121,6 +121,20 @@ pub fn default_workspace() -> Workspace {
     ))
 }
 
+/// Bacher CAD: Properties above Layers in the left dock beside the drawing, as in the user's own
+/// workspace, whose toolbars take the place of Tool Sets.
+pub fn bachercad_workspace() -> Workspace {
+    Workspace::new(Layout::new(
+        Some(Node::split(
+            Axis::X,
+            SplitSize::FixedFirst(PALETTES_WIDTH),
+            dock(DockEdge::Start, PALETTES_WIDTH, &[Panel::Properties, Panel::Layers]),
+            tabs(Panel::Canvas),
+        )),
+        Vec::new(),
+    ))
+}
+
 /// The dock a panel belongs in: Tool Sets on the left, the palettes on the right.
 fn home_side(panel: Panel) -> (DockEdge, f32) {
     if panel == Panel::ToolSets { (DockEdge::Start, TOOL_SETS_WIDTH) } else { (DockEdge::End, PALETTES_WIDTH) }
