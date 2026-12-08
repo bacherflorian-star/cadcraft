@@ -2854,3 +2854,11 @@ fn a_string_a_ctx_built_in_hands_back_is_charged_once() {
     assert_eq!(least_budget(&mut s, "(strlen (rtos 1.5 2 2))"), n);
     ok(&mut s, "(setq b nil c nil)");
 }
+
+#[test]
+fn bachercad_command_with_json_parameters_runs_a_command_without_prompts() {
+    let mut s = session();
+    assert_eq!(ok(&mut s, "(tblsearch \"STYLE\" \"BCTEST\")"), "nil");
+    ok(&mut s, "(command \"_.style {\\\"name\\\":\\\"BCTEST\\\",\\\"font\\\":\\\"simplex.shx\\\"}\")");
+    assert_ne!(ok(&mut s, "(tblsearch \"STYLE\" \"BCTEST\")"), "nil");
+}

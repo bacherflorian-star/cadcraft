@@ -96,7 +96,15 @@ pub fn command(ctx: &mut Ctx<'_>, a: Vec<Value>) -> Result<Flow, LispError> {
             }
             Value::Str(s) => {
                 let r = if ctx.s.running.is_none() {
-                    if s.trim().is_empty() { Ok(()) } else { ctx.s.start_programmatic(s) }
+                    if s.trim().is_empty() {
+                        Ok(())
+                    } else if let Some((name, params)) = json_form(s) {
+                        // Bacher CAD: `(command "style {\"name\":\"S\"}")` runs a command with
+                        // parameters, as the command line does, for commands without prompts.
+                        ctx.s.execute(&crate::cmd::resolve_alias(&name), &params).map(|_| ())
+                    } else {
+                        ctx.s.start_programmatic(s)
+                    }
                 } else if s.is_empty() {
                     ctx.s.input(Input::Enter)
                 } else {
@@ -140,6 +148,16 @@ pub fn command(ctx: &mut Ctx<'_>, a: Vec<Value>) -> Result<Flow, LispError> {
         }
     }
     Ok(Flow::Value(Value::Nil))
+}
+
+/// `name {json}`: a command name and its JSON parameters (None for anything else).
+fn json_form(s: &str) -> Option<(String, serde_json::Value)> {
+    let (name, json) = s.trim().split_once(' ')?;
+    if !json.trim_start().starts_with('{') {
+        return None;
+    }
+    let params = serde_json::from_str(json.trim()).ok()?;
+    Some((name.trim_start_matches(['_', '.']).to_ascii_lowercase(), params))
 }
 
 fn feed(s: &mut Session, input: Input) {
